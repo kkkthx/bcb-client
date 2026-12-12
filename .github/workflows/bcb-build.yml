@@ -1,0 +1,134 @@
+# BCB: сборка клиента BCB из исходников v2rayNG.
+# Код v2rayNG в репозитории остаётся нетронутым (кнопка «Sync fork» обновляет его без конфликтов),
+# а все изменения BCB лежат в файле bcb.patch в корне репозитория и применяются во время сборки.
+# Запуск: вкладка Actions → «BCB build» → Run workflow.
+
+name: BCB build
+
+on:
+  workflow_dispatch:
+    inputs:
+      bcb_build:
+        description: 'Номер сборки BCB (1, 2, 3...). Добавляется к версии v2rayNG: 2.4.5 → 2.4.5.1'
+        required: true
+        default: '1'
+        type: string
+      publish_release:
+        description: 'Опубликовать как релиз (APK появятся на странице Releases)'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: '30.0.16248370'
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+      with:
+        submodules: 'recursive'
+        fetch-depth: '0'
+        persist-credentials: false
+
+    - name: Apply BCB patch
+      run: |
+        git apply --whitespace=nowarn bcb.patch
+        # Версия: к версии v2rayNG добавляем номер сборки BCB
+        GRADLE=V2rayNG/app/build.gradle.kts
+        BASE_NAME=$(grep -oP 'versionName = "\K[^"]+' "$GRADLE")
+        BASE_CODE=$(grep -oP 'versionCode = \K[0-9]+' "$GRADLE")
+        N='${{ inputs.bcb_build }}'
+        if ! [[ "$N" =~ ^[0-9]{1,2}$ ]]; then echo "Номер сборки должен быть числом от 0 до 99"; exit 1; fi
+        NEW_NAME="$BASE_NAME.$N"
+        NEW_CODE=$((BASE_CODE * 100 + N))
+        sed -i "s/versionName = \"$BASE_NAME\"/versionName = \"$NEW_NAME\"/; s/versionCode = $BASE_CODE\$/versionCode = $NEW_CODE/" "$GRADLE"
+        grep -n 'applicationId\|versionName\|versionCode' "$GRADLE"
+        echo "BCB_VERSION=$NEW_NAME" >> $GITHUB_ENV
+
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@v4
+      with:
+        log-accepted-android-sdk-licenses: false
+        cmdline-tools-version: '14742923'
+        packages: 'platforms;android-37.1 build-tools;37.0.0 platform-tools'
+
+    - name: Install NDK
+      run: |
+        echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+          --channel=0 \
+          --install "ndk;$NDK_VERSION"
+        echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> $GITHUB_ENV
+
+    - name: Build libhevtun
+      run: |
+        bash compile-hevtun.sh
+        cp -r ${{ github.workspace }}/libs ${{ github.workspace }}/V2rayNG/app
+
+    - name: Fetch AndroidLibXrayLite tag
+      run: |
+        pushd AndroidLibXrayLite
+        CURRENT_TAG=$(git describe --tags --abbrev=0)
+        echo "Current tag in this repo: $CURRENT_TAG"
+        echo "CURRENT_TAG=$CURRENT_TAG" >> $GITHUB_ENV
+        popd
+
+    - name: Download libv2ray
+      uses: robinraju/release-downloader@v1.13
+      with:
+        repository: '2dust/AndroidLibXrayLite'
+        tag: ${{ env.CURRENT_TAG }}
+        fileName: 'libv2ray.aar'
+        out-file-path: V2rayNG/app/libs/
+
+    - name: Setup Java
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+
+    - name: Decode keystore
+      env:
+        BCB_KEYSTORE_BASE64: ${{ secrets.BCB_KEYSTORE_BASE64 }}
+      run: |
+        if [ -z "$BCB_KEYSTORE_BASE64" ]; then echo "Не задан секрет BCB_KEYSTORE_BASE64"; exit 1; fi
+        echo "$BCB_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/bcb.jks"
+
+    - name: Build APK
+      env:
+        BCB_KEYSTORE_PASSWORD: ${{ secrets.BCB_KEYSTORE_PASSWORD }}
+      run: |
+        cd ${{ github.workspace }}/V2rayNG
+        echo "sdk.dir=${ANDROID_HOME}" > local.properties
+        chmod 755 gradlew
+        ./gradlew licensePlaystoreReleaseReport -PNDK_VERSION="$NDK_VERSION"
+        ./gradlew assemblePlaystoreRelease -PNDK_VERSION="$NDK_VERSION" \
+          -Pandroid.injected.signing.store.file="$RUNNER_TEMP/bcb.jks" \
+          -Pandroid.injected.signing.store.password="$BCB_KEYSTORE_PASSWORD" \
+          -Pandroid.injected.signing.key.alias=bcb \
+          -Pandroid.injected.signing.key.password="$BCB_KEYSTORE_PASSWORD"
+        rm -f "$RUNNER_TEMP/bcb.jks"
+        ls -la app/build/outputs/apk/playstore/release/
+
+    - name: Upload APKs
+      uses: actions/upload-artifact@v7
+      with:
+        name: BCB-${{ env.BCB_VERSION }}
+        path: ${{ github.workspace }}/V2rayNG/app/build/outputs/apk/playstore/release/*.apk
+
+    - name: Publish release
+      if: ${{ inputs.publish_release }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        cd V2rayNG/app/build/outputs/apk/playstore/release
+        sha256sum *.apk > SHA256SUMS.txt
+        gh release create "v$BCB_VERSION" *.apk SHA256SUMS.txt \
+          --repo "${{ github.repository }}" \
+          --title "BCB $BCB_VERSION" \
+          --notes "Сборка BCB $BCB_VERSION на основе v2rayNG. Большинству телефонов подходит файл с arm64-v8a в названии; если не устанавливается — universal."
