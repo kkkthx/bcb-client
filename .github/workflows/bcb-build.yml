@@ -38,9 +38,34 @@ jobs:
 
     - name: Apply BCB patch
       run: |
-        git apply --whitespace=nowarn bcb.patch
-        # Версия: к версии v2rayNG добавляем номер сборки BCB
+        # Код BCB (HWID, кнопка пинга, иконки). --3way переживает мелкие сдвиги в коде v2rayNG.
+        git -c user.name=bcb -c user.email=bcb@localhost apply --3way --whitespace=nowarn bcb.patch
+
+        # Простые замены делаем здесь, а не в патче: так они не ломаются от обновлений v2rayNG.
+        # Каждая замена проверяется — если строка в v2rayNG изменилась, сборка остановится с понятной ошибкой.
+        replace() { # файл, что искать, на что заменить
+          grep -qF -- "$2" "$1" || { echo "::error::Не найдено в $1: $2"; exit 1; }
+          python3 - "$1" "$2" "$3" <<'PY'
+        import sys
+        p, a, b = sys.argv[1:4]
+        s = open(p, encoding='utf-8').read()
+        open(p, 'w', encoding='utf-8').write(s.replace(a, b))
+        PY
+        }
         GRADLE=V2rayNG/app/build.gradle.kts
+        MAIN=V2rayNG/app/src/main
+        replace "$GRADLE" 'applicationId = "com.v2ray.ang"' 'applicationId = "com.bcbcdn.app"'
+        replace "$GRADLE" '"v2rayNG_${versionName}' '"BCB_${versionName}'
+        replace "$MAIN/java/com/v2ray/ang/util/Utils.kt" 'BuildConfig.APPLICATION_ID.startsWith("com.v2ray.ang")' '(BuildConfig.APPLICATION_ID.startsWith("com.v2ray.ang") || BuildConfig.APPLICATION_ID.startsWith("com.bcbcdn.app"))'
+        replace "$MAIN/java/com/v2ray/ang/AppConfig.kt" '"$GITHUB_URL/2dust/v2rayNG"' '"$GITHUB_URL/kkkthx/bcb-client"'
+        replace "$MAIN/java/com/v2ray/ang/AppConfig.kt" 'repos/2dust/v2rayNG/releases' 'repos/kkkthx/bcb-client/releases'
+        # Название приложения во всех языках, включая новые
+        for f in $MAIN/res/values*/strings.xml; do
+          sed -i 's|<string name="app_name" translatable="false">v2rayNG</string>|<string name="app_name" translatable="false">BCB</string>|' "$f"
+        done
+        grep -q '<string name="app_name" translatable="false">BCB</string>' $MAIN/res/values/strings.xml || { echo "::error::Не удалось заменить название"; exit 1; }
+
+        # Версия: к версии v2rayNG добавляем номер сборки BCB
         BASE_NAME=$(grep -oP 'versionName = "\K[^"]+' "$GRADLE")
         BASE_CODE=$(grep -oP 'versionCode = \K[0-9]+' "$GRADLE")
         N='${{ inputs.bcb_build }}'
