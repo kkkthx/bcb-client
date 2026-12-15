@@ -1,43 +1,24 @@
-diff --git a/V2rayNG/app/build.gradle.kts b/V2rayNG/app/build.gradle.kts
-index a535daa..1dc872f 100644
---- a/V2rayNG/app/build.gradle.kts
-+++ b/V2rayNG/app/build.gradle.kts
-@@ -20,7 +20,7 @@ android {
-     ndkVersion = providers.gradleProperty("NDK_VERSION").getOrElse("30.0.16248370")
- 
-     defaultConfig {
--        applicationId = "com.v2ray.ang"
-+        applicationId = "com.bcbcdn.app"
-         minSdk = 24
-         targetSdk = 37
-         versionCode = 765
-@@ -147,7 +147,7 @@ androidComponents {
-             val abi = output.filters.firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }
-                 ?.identifier ?: "universal"
-             output.outputFileName.set(output.versionName.map { versionName ->
--                "v2rayNG_${versionName}${distributionSuffix}_${abi}.apk"
-+                "BCB_${versionName}${distributionSuffix}_${abi}.apk"
-             })
- 
-             val abiVersionCode = abiVersionCodes[abi] ?: return@forEach
-diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/AppConfig.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/AppConfig.kt
-index 22eb5a7..43c2208 100644
---- a/V2rayNG/app/src/main/java/com/v2ray/ang/AppConfig.kt
-+++ b/V2rayNG/app/src/main/java/com/v2ray/ang/AppConfig.kt
-@@ -135,8 +135,8 @@ object AppConfig {
-     const val GITHUB_RAW_URL = "https://raw.githubusercontent.com"
-     const val GITHUB_DOWNLOAD_URL = "$GITHUB_URL/%s/releases/latest/download"
-     const val ANDROID_PACKAGE_NAME_LIST_URL = "$GITHUB_RAW_URL/2dust/androidpackagenamelist/master/proxy.txt"
--    const val APP_URL = "$GITHUB_URL/2dust/v2rayNG"
--    const val APP_API_URL = "https://api.github.com/repos/2dust/v2rayNG/releases"
-+    const val APP_URL = "$GITHUB_URL/kkkthx/bcb-client"
-+    const val APP_API_URL = "https://api.github.com/repos/kkkthx/bcb-client/releases"
-     const val APP_ISSUES_URL = "$APP_URL/issues"
-     const val APP_WIKI_MODE = "$APP_URL/wiki/Mode"
-     const val APP_PRIVACY_POLICY = "$GITHUB_RAW_URL/2dust/v2rayNG/master/CR.md"
+diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/main/component/MainTopBar.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/main/component/MainTopBar.kt
+index 772f2bd197a8efbd4be4898c6bf7d2e2567b1fd1..288ea012ba40dcb72f3cccf3a71a4cf557344929 100644
+--- a/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/main/component/MainTopBar.kt
++++ b/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/main/component/MainTopBar.kt
+@@ -70,6 +70,13 @@ fun MainTopBar(
+         },
+         actions = {
+             if (!showSearch) {
++                // BCB: кнопка «Проверить пинг всех» — реальная задержка всех серверов текущей группы
++                IconButton(onClick = { onMoreMenuAction(MainMoreMenuAction.TestAllRealPing) }) {
++                    Icon(
++                        painterResource(R.drawable.ic_bcb_speed_24dp),
++                        contentDescription = stringResource(R.string.title_real_ping_all_server)
++                    )
++                }
+                 IconButton(onClick = { onSearchToggle(true) }) {
+                     Icon(painterResource(R.drawable.ic_search_24dp), contentDescription = stringResource(R.string.acc_search))
+                 }
 diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/util/DeviceInfoUtil.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/util/DeviceInfoUtil.kt
 new file mode 100644
-index 0000000..887a4f8
+index 0000000000000000000000000000000000000000..887a4f88ef3631e9a414ad7e3c032b042c7e1a32
 --- /dev/null
 +++ b/V2rayNG/app/src/main/java/com/v2ray/ang/util/DeviceInfoUtil.kt
 @@ -0,0 +1,66 @@
@@ -108,7 +89,7 @@ index 0000000..887a4f8
 +        value.filter { it in ' '..'~' }.trim().take(64).ifEmpty { "unknown" }
 +}
 diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/util/HttpUtil.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/util/HttpUtil.kt
-index 31e317f..98dc914 100644
+index ac7ec652a3edbafbcf4332e51b9ca1b00664eafd..39f859f684ce495f9ecb4b42bef55880f77180e8 100644
 --- a/V2rayNG/app/src/main/java/com/v2ray/ang/util/HttpUtil.kt
 +++ b/V2rayNG/app/src/main/java/com/v2ray/ang/util/HttpUtil.kt
 @@ -182,6 +182,15 @@ object HttpUtil {
@@ -127,19 +108,22 @@ index 31e317f..98dc914 100644
                  for ((key, value) in headersMap) {
                      LogUtil.d(AppConfig.TAG, "Adding custom header: $key")
                      try {
-diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/util/Utils.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/util/Utils.kt
-index 1f4c4d3..4aac7fb 100644
---- a/V2rayNG/app/src/main/java/com/v2ray/ang/util/Utils.kt
-+++ b/V2rayNG/app/src/main/java/com/v2ray/ang/util/Utils.kt
-@@ -458,7 +458,7 @@ object Utils {
-      *
-      * @return True if the package is Xray, false otherwise.
-      */
--    fun isXray(): Boolean = BuildConfig.APPLICATION_ID.startsWith("com.v2ray.ang")
-+    fun isXray(): Boolean = BuildConfig.APPLICATION_ID.startsWith("com.v2ray.ang") || BuildConfig.APPLICATION_ID.startsWith("com.bcbcdn.app")
- 
-     /**
-      * Check if an IPv4 address is within an IPv4 CIDR range
+diff --git a/V2rayNG/app/src/main/res/drawable/ic_bcb_speed_24dp.xml b/V2rayNG/app/src/main/res/drawable/ic_bcb_speed_24dp.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0aefb68e204e0921726928d2b3ed78489176ddd
+--- /dev/null
++++ b/V2rayNG/app/src/main/res/drawable/ic_bcb_speed_24dp.xml
+@@ -0,0 +1,10 @@
++<!-- BCB: значок кнопки «Проверить пинг всех» (Material Icons «speed», Apache 2.0) -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FF000000"
++        android:pathData="M20.38,8.57l-1.23,1.85a8,8 0,0 1,-0.22 7.58L5.07,18A8,8 0,0 1,15.58 6.85l1.85,-1.23A10,10 0,0 0,3.35 19a2,2 0,0 0,1.72 1h13.85a2,2 0,0 0,1.74 -1,10 10,0 0,0 -0.27,-10.44zM10.59,15.41a2,2 0,0 0,2.83 0l5.66,-8.49 -8.49,5.66a2,2 0,0 0,0 2.83z" />
++</vector>
 diff --git a/V2rayNG/app/src/main/res/mipmap-hdpi/ic_launcher.png b/V2rayNG/app/src/main/res/mipmap-hdpi/ic_launcher.png
 index cb9b3d3d01aaa21a992a5eb08f93f40de067eb43..e67985dced4cb82e7f60c698680665ccc7755f6f 100644
 GIT binary patch
@@ -4494,140 +4478,8 @@ z@n;3_XE*2X^5O6H(s+1tfR~_`msQAMN(ghL@MJJH(To^PH6&@K89~gM_<tYG`@A(E
 zZ^GYU4(#RtFF`LayOF|_7=j$`8j^Tu$YRd4f1`b`TQxwJV3(Kf2vHq5T&p3AIZ(US
 f0CEX<D_;KxMmLa2CtdfN00000NkvXXu0mjfr8UBG
 
-diff --git a/V2rayNG/app/src/main/res/values-ar/strings.xml b/V2rayNG/app/src/main/res/values-ar/strings.xml
-index 538eb63..6a39681 100644
---- a/V2rayNG/app/src/main/res/values-ar/strings.xml
-+++ b/V2rayNG/app/src/main/res/values-ar/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">التبديل</string>
-     <string name="app_tile_name">التبديل</string>
-     <string name="app_tile_first_use">أول استخدام لهذه الميزة، يرجى استخدام التطبيق لإضافة خادم</string>
-diff --git a/V2rayNG/app/src/main/res/values-az/strings.xml b/V2rayNG/app/src/main/res/values-az/strings.xml
-index c0b0aeb..3720ca3 100644
---- a/V2rayNG/app/src/main/res/values-az/strings.xml
-+++ b/V2rayNG/app/src/main/res/values-az/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">Keçid</string>
-     <string name="app_tile_name">Keçid</string>
-     <string name="app_tile_first_use">Bu funksiyanı istifadə etməzdən əvvəl tətbiqə profil əlavə edin.</string>
-diff --git a/V2rayNG/app/src/main/res/values-bn/strings.xml b/V2rayNG/app/src/main/res/values-bn/strings.xml
-index 357bd3c..63602ff 100644
---- a/V2rayNG/app/src/main/res/values-bn/strings.xml
-+++ b/V2rayNG/app/src/main/res/values-bn/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">সুইচ</string>
-     <string name="app_tile_name">সুইচ</string>
-     <string name="app_tile_first_use">এই ফিচারটি প্রথম ব্যবহার করা হচ্ছে, সার্ভার যোগ করতে অ্যাপটি ব্যবহার করুন</string>
-diff --git a/V2rayNG/app/src/main/res/values-bqi-rIR/strings.xml b/V2rayNG/app/src/main/res/values-bqi-rIR/strings.xml
-index 39c760a..2e7f4d9 100644
---- a/V2rayNG/app/src/main/res/values-bqi-rIR/strings.xml
-+++ b/V2rayNG/app/src/main/res/values-bqi-rIR/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">آلشت</string>
-     <string name="app_tile_name">آلشت</string>
-     <string name="app_tile_first_use">سی کرت ٱولی و کار بوردن ای ویژیی، ٱول ز من برنومه ی سرور ازاف کۊنین</string>
-diff --git a/V2rayNG/app/src/main/res/values-fa/strings.xml b/V2rayNG/app/src/main/res/values-fa/strings.xml
-index 6acba45..64ae90b 100644
---- a/V2rayNG/app/src/main/res/values-fa/strings.xml
-+++ b/V2rayNG/app/src/main/res/values-fa/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">تعویض</string>
-     <string name="app_tile_name">تعویض</string>
-     <string name="app_tile_first_use">برای اولین استفاده از این قابلیت، لطفاً ابتدا از داخل برنامه یک سرور اضافه کنید</string>
-diff --git a/V2rayNG/app/src/main/res/values-pt-rBR/strings.xml b/V2rayNG/app/src/main/res/values-pt-rBR/strings.xml
-index 7582f20..32f45f9 100644
---- a/V2rayNG/app/src/main/res/values-pt-rBR/strings.xml
-+++ b/V2rayNG/app/src/main/res/values-pt-rBR/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">Alternar</string>
-     <string name="app_tile_name">Alternar</string>
-     <string name="app_tile_first_use">Adicione um perfil no app antes de usar este recurso.</string>
-diff --git a/V2rayNG/app/src/main/res/values-pt-rPT/strings.xml b/V2rayNG/app/src/main/res/values-pt-rPT/strings.xml
-index 458b9fd..e7445cf 100644
---- a/V2rayNG/app/src/main/res/values-pt-rPT/strings.xml
-+++ b/V2rayNG/app/src/main/res/values-pt-rPT/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">Alternar</string>
-     <string name="app_tile_name">Alternar</string>
-     <string name="app_tile_first_use">Adicione um perfil na aplicação antes de usar esta funcionalidade.</string>
-diff --git a/V2rayNG/app/src/main/res/values-ru/strings.xml b/V2rayNG/app/src/main/res/values-ru/strings.xml
-index f204f23..2f77969 100644
---- a/V2rayNG/app/src/main/res/values-ru/strings.xml
-+++ b/V2rayNG/app/src/main/res/values-ru/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">v2rayNG</string>
-     <string name="app_tile_name">v2rayNG</string>
-     <string name="app_tile_first_use">Добавьте профиль в приложении перед использованием этой функции.</string>
-diff --git a/V2rayNG/app/src/main/res/values-vi/strings.xml b/V2rayNG/app/src/main/res/values-vi/strings.xml
-index 7ff2560..47245d5 100644
---- a/V2rayNG/app/src/main/res/values-vi/strings.xml
-+++ b/V2rayNG/app/src/main/res/values-vi/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">Kết nối ngay</string>
-     <string name="app_tile_name">Kết nối ngay</string>
-     <string name="app_tile_first_use">Vui lòng thêm một cấu hình vào v2rayNG để sử dụng!</string>
-diff --git a/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml b/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml
-index 7a92194..712014c 100644
---- a/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml
-+++ b/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">开关</string>
-     <string name="app_tile_name">开关</string>
-     <string name="app_tile_first_use">初次使用此功能请先用 APP 添加配置</string>
-diff --git a/V2rayNG/app/src/main/res/values-zh-rTW/strings.xml b/V2rayNG/app/src/main/res/values-zh-rTW/strings.xml
-index 07640c0..d646ad1 100644
---- a/V2rayNG/app/src/main/res/values-zh-rTW/strings.xml
-+++ b/V2rayNG/app/src/main/res/values-zh-rTW/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">開關</string>
-     <string name="app_tile_name">開關</string>
-     <string name="app_tile_first_use">首次使用此功能，請使用此應用程式新增伺服器</string>
 diff --git a/V2rayNG/app/src/main/res/values/ic_launcher_background.xml b/V2rayNG/app/src/main/res/values/ic_launcher_background.xml
-index c5d5899..58b9e4e 100644
+index c5d5899fdf0a1b144bf341b29e0c66ba50bbcedd..58b9e4e8cc223e411627a39dcfa72ef2b05c20da 100644
 --- a/V2rayNG/app/src/main/res/values/ic_launcher_background.xml
 +++ b/V2rayNG/app/src/main/res/values/ic_launcher_background.xml
 @@ -1,4 +1,4 @@
@@ -4637,15 +4489,3 @@ index c5d5899..58b9e4e 100644
 +    <color name="ic_launcher_background">#04072A</color>
  </resources>
 \ No newline at end of file
-diff --git a/V2rayNG/app/src/main/res/values/strings.xml b/V2rayNG/app/src/main/res/values/strings.xml
-index 44a191a..5b77045 100644
---- a/V2rayNG/app/src/main/res/values/strings.xml
-+++ b/V2rayNG/app/src/main/res/values/strings.xml
-@@ -1,6 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <string name="app_name" translatable="false">v2rayNG</string>
-+    <string name="app_name" translatable="false">BCB</string>
-     <string name="app_widget_name">Switch</string>
-     <string name="app_tile_name">Switch</string>
-     <string name="app_tile_first_use">Add a profile in the app before using this feature.</string>
